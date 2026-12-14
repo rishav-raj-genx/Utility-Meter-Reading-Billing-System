@@ -10,6 +10,7 @@
 // =============================================================================
 
 import 'dotenv/config';
+import crypto from 'crypto';
 import express from 'express';
 import session from 'express-session';
 import MongoStore from 'connect-mongo';
@@ -59,9 +60,24 @@ app.use(express.static(path.join(__dirname, 'public')));
 // =============================================================================
 // Session Configuration (stored in MongoDB for persistence)
 // =============================================================================
+const getSessionSecret = () => {
+  if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim()) {
+    return process.env.SESSION_SECRET.trim();
+  }
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('SESSION_SECRET environment variable must be set in production.');
+  }
+  return crypto.randomBytes(32).toString('hex');
+};
+
+if (!process.env.MONGODB_URI) {
+  console.error('❌ MONGODB_URI environment variable is not set. Copy .env.example to .env and configure MongoDB.');
+  process.exit(1);
+}
+
 app.use(
   session({
-    secret: process.env.SESSION_SECRET || 'fallback-secret-key',
+    secret: getSessionSecret(),
     resave: false,
     saveUninitialized: false,
     store: MongoStore.create({
@@ -71,6 +87,7 @@ app.use(
     cookie: {
       maxAge: 1000 * 60 * 60 * 24, // 24 hours
       httpOnly: true,
+      sameSite: 'lax',
     },
   })
 );

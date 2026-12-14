@@ -20,7 +20,13 @@ export const renderRegister = (req, res) => {
  */
 export const register = async (req, res) => {
   try {
-    const { name, email, password, confirmPassword, role } = req.body;
+    const { name, email, password, confirmPassword } = req.body;
+    const normalizedEmail = email ? email.toLowerCase().trim() : '';
+
+    if (!name || !normalizedEmail || !password) {
+      req.flash('error', 'Name, email, and password are required.');
+      return res.redirect('/auth/register');
+    }
 
     // Validate password confirmation
     if (password !== confirmPassword) {
@@ -29,18 +35,18 @@ export const register = async (req, res) => {
     }
 
     // Check if user already exists
-    const existingUser = await User.findOne({ email });
+    const existingUser = await User.findOne({ email: normalizedEmail });
     if (existingUser) {
       req.flash('error', 'An account with this email already exists.');
       return res.redirect('/auth/register');
     }
 
-    // Create new user (password is auto-hashed by pre-save hook)
+    // Public registration is restricted to consumer accounts; staff roles are provisioned by an admin.
     await User.create({
-      name,
-      email,
+      name: name.trim(),
+      email: normalizedEmail,
       password,
-      role: role || 'consumer',
+      role: 'consumer',
     });
 
     req.flash('success', 'Registration successful! Please log in.');
